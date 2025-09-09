@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cookie Critter Clicker</title>
+  <style>
+    :root{
+      --bg:#f7fbff;
+      --card:#ffffff;
+      --ink:#22324a;
+      --muted:#7b8ca6;
+      --accent:#ff7a59;
+      --accent-2:#ffd166;
+      --good:#26a269;
+      --bad:#c01c28;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;color:var(--ink)}
+    body{background:linear-gradient(180deg,var(--bg),#e8f1ff);display:flex;align-items:center;justify-content:center;padding:18px}
+
+    .app{width:1100px;max-width:100%;background:var(--card);border-radius:18px;box-shadow:0 12px 30px rgba(25,40,90,.08);display:grid;grid-template-columns:420px 1fr;grid-template-rows:auto 1fr auto;gap:12px;padding:14px;overflow:hidden}
+
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:4px 6px}
+    header h1{margin:0;font-size:18px;letter-spacing:.4px}
+    .topstats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .pill{background:linear-gradient(180deg,#fff, #f3f7ff);border-radius:14px;padding:8px 12px;font-weight:700;box-shadow:inset 0 -2px 0 rgba(0,0,0,.03)}
+
+    /* Left: Big Cookie Area */
+    .left{background:linear-gradient(180deg,#eaf7ff,#ffffff);border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;position:relative}
+
+    .big{width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff 0%, #ffd6c9 28%, #ffbea8 60%, #ff8e6b 100%);box-shadow:0 20px 40px rgba(0,0,0,.12), inset 0 10px 18px rgba(255,255,255,.65);cursor:pointer;position:relative;user-select:none;transform-origin:center;animation:float 4s ease-in-out infinite}
+    .big:active{transform:scale(.98)}
+    @keyframes float{0%{transform:translateY(0)}50%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+    .chips{position:absolute;inset:0;pointer-events:none}
+    .chip{position:absolute;width:24px;height:24px;background:#5c3b1e;border-radius:60% 40% 50% 50%/50% 40% 60% 50%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.2))}
+
+    .left .hint{margin-top:10px;color:var(--muted);font-size:13px}
+
+    .float{position:absolute;pointer-events:none;font-weight:900}
+
+    /* Golden cookie */
+    .golden{position:absolute;top:12%;left:12%;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff 0%, #ffe59a 35%, #ffd166 65%, #f2b705 100%);box-shadow:0 10px 22px rgba(0,0,0,.16);cursor:pointer;animation:shine 1.5s linear infinite;display:none}
+    @keyframes shine{0%{filter:brightness(1)}50%{filter:brightness(1.25)}100%{filter:brightness(1)}}
+
+    /* Right: Shop & Upgrades */
+    .right{display:grid;grid-template-rows:auto auto 1fr;gap:10px}
+    .panel{background:linear-gradient(180deg,#ffffff,#f6f9ff);border-radius:12px;padding:12px;box-shadow:0 6px 14px rgba(20,40,80,.05)}
+    .panel h2{margin:0 0 8px 0;font-size:16px}
+
+    .buildings{display:grid;gap:8px;max-height:420px;overflow:auto;padding-right:6px}
+    .row{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;background:linear-gradient(180deg,#fff,#f3f7ff);border-radius:10px;padding:8px}
+    .icon{width:56px;height:56px;border-radius:10px;display:grid;place-items:center;font-weight:900;background:linear-gradient(180deg,#fff,#fff5ee)}
+    .meta h3{margin:0;font-size:14px}
+    .meta p{margin:3px 0 0 0;color:var(--muted);font-size:12px}
+    .buy{background:linear-gradient(180deg,var(--accent),#ff5e3d);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer}
+    .buy:disabled{opacity:.5;cursor:not-allowed}
+
+    .uplist{display:flex;gap:8px;flex-wrap:wrap}
+    .upg{border:2px dashed #dfe7ff;border-radius:10px;padding:8px 10px;font-size:13px;background:linear-gradient(180deg,#fff,#f7fbff);cursor:pointer}
+    .upg.lock{opacity:.55;cursor:not-allowed}
+
+    .achievements{display:flex;gap:8px;flex-wrap:wrap}
+    .badge{font-size:12px;background:linear-gradient(180deg,#fff,#f2fff5);border:1px solid #dcf4e4;border-radius:999px;padding:6px 10px}
+
+    footer{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+
+    @media (max-width:960px){
+      .app{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Cookie Critter Clicker">
+    <header>
+      <h1>Cookie Critter Clicker</h1>
+      <div class="topstats">
+        <div class="pill" id="cookiesPill">Cookies: 0</div>
+        <div class="pill" id="cpsPill">CPS: 0</div>
+        <div class="pill" id="buffPill" style="display:none">Buff: ×7 (00:00)</div>
+      </div>
+    </header>
+
+    <section class="left">
+      <div class="big" id="big" role="button" aria-label="Click the cookie" tabindex="0">
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="golden" id="golden" title="Golden Cookie!" aria-hidden="true"></div>
+      <div class="hint">Click / press Space to bake. Buy buildings to earn CPS. Saves automatically.</div>
+    </section>
+
+    <section class="right">
+      <div class="panel">
+        <h2>Upgrades</h2>
+        <div class="uplist" id="upgrades"></div>
+      </div>
+      <div class="panel">
+        <h2>Achievements</h2>
+        <div class="achievements" id="achievements"></div>
+      </div>
+      <div class="panel">
+        <h2>Buildings</h2>
+        <div class="buildings" id="buildings"></div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Inspired by Cookie Clicker • Cartoon vibe 🍪</div>
+      <div>
+        <button id="saveBtn" class="buy" style="padding:6px 10px;">Save</button>
+        <button id="resetBtn" class="buy" style="padding:6px 10px;background:linear-gradient(180deg,#aaa,#777)">Reset</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // ===== Utilities =====
+    const f = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
+    function short(n){
+      const units = ['','K','M','B','T','Qa','Qi','Sx','Sp','Oc']
+      let x = n, i = 0
+      while(x >= 1000 && i < units.length-1){ x/=1000; i++ }
+      return (x<10? x.toFixed(1): Math.floor(x)) + units[i]
+    }
+
+    // ===== Game State =====
+    const BASE_BUILDINGS = [
+      { id:'cursor', name:'Cursor', base:15, cps:0.1, owned:0, desc:'A helpful pointer that clicks for you.' },
+      { id:'grandma', name:'Grandma', base:100, cps:1, owned:0, desc:'Bakes cookies with love.' },
+      { id:'farm', name:'Farm', base:1100, cps:8, owned:0, desc:'Grows cookie plants.' },
+      { id:'factory', name:'Factory', base:12000, cps:47, owned:0, desc:'Mass-produces cookies.' },
+      { id:'mine', name:'Mine', base:130000, cps:260, owned:0, desc:'Mines chocolate chips.' },
+      { id:'bank', name:'Bank', base:1400000, cps:1400, owned:0, desc:'Mints cookie bonds.' },
+    ]
+
+    const BASE_UPGRADES = [
+      // click upgrades
+      { id:'click1', name:'Reinforced Cursor', cost:100, req:{cookies:50}, effect:s=>s.perClick+=1 },
+      { id:'click2', name:'Carpal Tunnel Preventer', cost:1000, req:{cookies:500}, effect:s=>s.perClick+=4 },
+      // building upgrades (double a building)
+      { id:'grandma2x', name:'Forwards from Grandma', cost:5000, req:{owned:{grandma:5}}, effect:s=>s.mult.grandma*=2 },
+      { id:'factory2x', name:'Steel Rolling Pins', cost:80000, req:{owned:{factory:5}}, effect:s=>s.mult.factory*=2 },
+    ]
+
+    const ACHS = [
+      { id:'first', name:'First Cookie', test:s=>s.total>=1 },
+      { id:'hundred', name:'Century', test:s=>s.total>=100 },
+      { id:'thousand', name:'One Thousand', test:s=>s.total>=1000 },
+      { id:'tenk', name:'Ten Thousand', test:s=>s.total>=10000 },
+      { id:'cursor10', name:'Busy Pointer', test:s=>getOwned('cursor')>=10 },
+      { id:'grandma10', name:'Cookie Grandma Club', test:s=>getOwned('grandma')>=10 },
+    ]
+
+    const state = {
+      cookies: 0,
+      total: 0,
+      perClick: 1,
+      mult: { cursor:1, grandma:1, farm:1, factory:1, mine:1, bank:1 },
+      buildings: JSON.parse(JSON.stringify(BASE_BUILDINGS)),
+      upgradesOwned: {},
+      achievements: {},
+      cps: 0,
+      last: Date.now(),
+      buff: { active:false, mult:7, end:0 }
+    }
+
+    // ===== DOM =====
+    const cookiesPill = document.getElementById('cookiesPill')
+    const cpsPill = document.getElementById('cpsPill')
+    const buffPill = document.getElementById('buffPill')
+    const big = document.getElementById('big')
+    const chips = document.getElementById('chips')
+    const golden = document.getElementById('golden')
+    const buildingsEl = document.getElementById('buildings')
+    const upgradesEl = document.getElementById('upgrades')
+    const achEl = document.getElementById('achievements')
+    const saveBtn = document.getElementById('saveBtn')
+    const resetBtn = document.getElementById('resetBtn')
+
+    // decorate cookie with chips
+    ;(()=>{
+      for(let i=0;i<16;i++){
+        const d=document.createElement('div'); d.className='chip'
+        d.style.left = (20+Math.random()*60)+'%'; d.style.top=(18+Math.random()*64)+'%'
+        d.style.transform = `rotate(${Math.random()*360}deg) scale(${0.6+Math.random()*0.6})`
+        chips.appendChild(d)
+      }
+    })()
+
+    // ===== Persistence =====
+    const KEY='cookie_critter_v1'
+    function save(){ localStorage.setItem(KEY, JSON.stringify(state)) }
+    function load(){
+      const raw = localStorage.getItem(KEY)
+      if(!raw) return
+      try{
+        const s = JSON.parse(raw)
+        Object.assign(state, s)
+      }catch(e){ console.warn('save corrupt', e) }
+    }
+    load()
+
+    // ===== Math =====
+    function priceOf(b){ return Math.ceil(b.base * Math.pow(1.15, b.owned)) }
+    function getOwned(id){ return state.buildings.find(x=>x.id===id)?.owned||0 }
+
+    // ===== Rendering =====
+    function renderTop(){
+      const buffMul = state.buff.active? state.buff.mult : 1
+      cookiesPill.textContent = `Cookies: ${short(Math.floor(state.cookies))}`
+      cpsPill.textContent = `CPS: ${f.format(state.cps*buffMul)}`
+      if(state.buff.active){
+        const left = Math.max(0, Math.ceil((state.buff.end - Date.now())/1000))
+        const m = String(Math.floor(left/60)).padStart(2,'0'), s = String(left%60).padStart(2,'0')
+        buffPill.textContent = `Buff: ×${state.buff.mult} (${m}:${s})`
+        buffPill.style.display='inline-block'
+      }else buffPill.style.display='none'
+    }
+
+    function renderBuildings(){
+      buildingsEl.innerHTML=''
+      state.buildings.forEach(b=>{
+        const row = document.createElement('div'); row.className='row'
+        const icon = document.createElement('div'); icon.className='icon'; icon.textContent=b.name[0]
+        const meta = document.createElement('div'); meta.className='meta'
+        const h3 = document.createElement('h3'); h3.textContent = `${b.name} ×${b.owned}`
+        const p = document.createElement('p'); p.textContent = `${f.format(effCps(b))} cps • Cost ${short(priceOf(b))}`
+        meta.appendChild(h3); meta.appendChild(p)
+        const btn = document.createElement('button'); btn.className='buy'; btn.textContent='Buy'
+        btn.disabled = state.cookies < priceOf(b)
+        btn.addEventListener('click',()=>buy(b.id))
+        row.appendChild(icon); row.appendChild(meta); row.appendChild(btn)
+        buildingsEl.appendChild(row)
+      })
+    }
+
+    function renderUpgrades(){
+      upgradesEl.innerHTML=''
+      BASE_UPGRADES.forEach(u=>{
+        const owned = !!state.upgradesOwned[u.id]
+        const unlocked = canBuyUpgrade(u)
+        const div = document.createElement('button')
+        div.className = 'upg' + (owned? ' lock' : (!unlocked? ' lock':''))
+        div.textContent = owned? `${u.name} ✓` : `${u.name} — ${short(u.cost)}`
+        div.disabled = owned || !unlocked || state.cookies < u.cost
+        if(!owned) div.addEventListener('click',()=>buyUpgrade(u))
+        upgradesEl.appendChild(div)
+      })
+    }
+
+    function renderAchievements(){
+      achEl.innerHTML=''
+      Object.values(state.achievements).forEach(a=>{
+        const b = document.createElement('div'); b.className='badge'; b.textContent = a.name; achEl.appendChild(b)
+      })
+    }
+
+    function effCps(b){ return b.cps * state.mult[b.id] }
+
+    function tickUI(){ renderTop(); renderBuildings(); renderUpgrades(); renderAchievements() }
+
+    // ===== Actions =====
+    function clickCookie(){
+      const amount = state.perClick * (state.buff.active? state.buff.mult : 1)
+      addCookies(amount)
+      spawnFloat(`+${f.format(amount)}`)
+      pulse(big)
+    }
+
+    function buy(id){
+      const b = state.buildings.find(x=>x.id===id)
+      const price = priceOf(b)
+      if(state.cookies < price) return shake(big)
+      addCookies(-price)
+      b.owned++
+      recalcCps()
+      tickUI(); save()
+    }
+
+    function buyUpgrade(u){
+      if(state.cookies < u.cost) return
+      addCookies(-u.cost)
+      u.effect(state)
+      state.upgradesOwned[u.id]=true
+      recalcCps(); tickUI(); save()
+    }
+
+    function canBuyUpgrade(u){
+      if(u.req?.cookies && state.total < u.req.cookies) return false
+      if(u.req?.owned){ for(const k in u.req.owned){ if(getOwned(k) < u.req.owned[k]) return false } }
+      return true
+    }
+
+    function addCookies(x){ state.cookies += x; if(x>0) state.total += x }
+
+    function recalcCps(){
+      let cps = 0
+      state.buildings.forEach(b=>{ cps += b.owned * effCps(b) })
+      state.cps = cps
+    }
+
+    // ===== Loop =====
+    function loop(){
+      const now = Date.now()
+      const dt = (now - state.last) / 1000
+      state.last = now
+      let prod = state.cps
+      if(state.buff.active && now < state.buff.end) prod *= state.buff.mult
+      if(state.buff.active && now >= state.buff.end){ state.buff.active=false }
+      addCookies(prod * dt)
+      tickUI()
+    }
+    setInterval(loop, 200)
+
+    // ===== Input =====
+    big.addEventListener('click', clickCookie)
+    big.addEventListener('mousedown', ()=>hold = setInterval(clickCookie, 120))
+    window.addEventListener('mouseup', ()=>{ if(hold){ clearInterval(hold); hold=null } })
+    window.addEventListener('keydown', e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); clickCookie() } })
+    let hold=null
+
+    // ===== FX =====
+    function spawnFloat(text){
+      const d = document.createElement('div'); d.className='float'; d.textContent=text
+      const r = big.getBoundingClientRect()
+      d.style.left = (r.left + r.width/2 - 10 + (Math.random()-.5)*80)+'px'
+      d.style.top = (r.top + r.height/2 - 20 + (Math.random()-.5)*40)+'px'
+      document.body.appendChild(d)
+      d.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-60px)',opacity:0}],{duration:900,easing:'ease-out'})
+      setTimeout(()=>d.remove(),900)
+    }
+    function pulse(el){ el.animate([{transform:'scale(1)'},{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:160}) }
+    function shake(el){ el.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:260}) }
+
+    // ===== Golden Cookie =====
+    function maybeSpawnGolden(){
+      if(golden.style.display==='block') return
+      if(Math.random() < 0.005){ // roughly every few seconds
+        const area = big.getBoundingClientRect()
+        golden.style.left = (10 + Math.random()*60) + '%'
+        golden.style.top = (10 + Math.random()*60) + '%'
+        golden.style.display='block'
+        setTimeout(()=> golden.style.display='none', 10000)
+      }
+    }
+    setInterval(maybeSpawnGolden, 1000)
+    golden.addEventListener('click', ()=>{
+      golden.style.display='none'
+      state.buff.active=true
+      state.buff.end = Date.now() + 13000
+      tickUI()
+    })
+
+    // ===== Achievements =====
+    function checkAchievements(){
+      ACHS.forEach(a=>{
+        if(!state.achievements[a.id] && a.test(state)){
+          state.achievements[a.id] = { id:a.id, name:a.name }
+          toast(`Achievement: ${a.name}`)
+        }
+      })
+    }
+    setInterval(checkAchievements, 1000)
+
+    function toast(text){
+      const t = document.createElement('div'); t.textContent=text
+      t.style.position='fixed'; t.style.right='16px'; t.style.bottom='16px';
+      t.style.background='linear-gradient(180deg,#fff,#f0fff4)'; t.style.border='1px solid #cdeed9'; t.style.borderRadius='12px'; t.style.padding='10px 14px'; t.style.fontWeight='800'; t.style.boxShadow='0 6px 16px rgba(0,0,0,.08)'
+      document.body.appendChild(t)
+      t.animate([{transform:'translateY(20px)',opacity:0},{transform:'translateY(0)',opacity:1},{transform:'translateY(0)',opacity:1},{transform:'translateY(20px)',opacity:0}],{duration:2000})
+      setTimeout(()=>t.remove(),2000)
+    }
+
+    // ===== Buttons =====
+    saveBtn.addEventListener('click', ()=>{ save(); toast('Saved!') })
+    resetBtn.addEventListener('click', ()=>{ if(confirm('Reset all progress?')){ localStorage.removeItem(KEY); location.reload() } })
+
+    // ===== Init =====
+    recalcCps(); tickUI();
+
+    // autosave
+    setInterval(save, 3000)
+  </script>
+</body>
+</html>
